@@ -379,30 +379,46 @@ class NormalizeMappingMixin(object):
 
     Taken from `herd.utils.NormalizeDict`
     """
+    NORMALIZE_KEYS: int = 1
+    """Flag to turn on normalizing keys"""
+
+    NORMALIZE_VALUES: int = 2
+    """Flag to turn on normalizing values"""
+
+    _flags: int = NORMALIZE_KEYS|NORMALIZE_VALUES
+    """By default normalizing both keys and values is on, but this can be
+    changed in child classes to fine tune functionality"""
+
     def __init__(self, *args, **kwargs):
         super().__init__()
         if args or kwargs:
             self.update(*args, **kwargs)
 
     def __setitem__(self, k: Hashable, v: Any):
-        k = self._normalize_key(k)
-        v = self._normalize_value(k, v)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_VALUES) != 0:
+            v = self._normalize_value(k, v)
         return super().__setitem__(k, v)
 
     def __delitem__(self, k: Hashable):
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().__delitem__(k)
 
     def __getitem__(self, k: Hashable) -> Any:
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().__getitem__(k)
 
     def __contains__(self, k: Hashable) -> bool:
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().__contains__(k)
 
     def setdefault(self, k: Hashable, default: Any = None):
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().setdefault(k, default)
 
     def update(self, *args, **kwargs):
@@ -412,11 +428,13 @@ class NormalizeMappingMixin(object):
             self[k] = v
 
     def pop(self, k: Hashable, *default: Any) -> Any:
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().pop(k, *default)
 
     def get(self, k: Hashable, default: Any = None) -> Any:
-        k = self._normalize_key(k)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            k = self._normalize_key(k)
         return super().get(k, default)
 
     def _normalize_key(self, k: Hashable) -> Hashable:
@@ -426,7 +444,8 @@ class NormalizeMappingMixin(object):
         return v
 
     def ritems(self, *keys: Hashable) -> Generator[tuple[Hashable, Any]]:
-        keys = map(self._normalize_key, keys)
+        if (self._flags & self.NORMALIZE_KEYS) != 0:
+            keys = map(self._normalize_key, keys)
         return super().ritems(*keys)
 
 
@@ -437,6 +456,9 @@ class idict(NormalizeMappingMixin, Dict):
 
     Adapted from `herd.utils.NormalizeDict`
     """
+    _flags = NormalizeMappingMixin.NORMALIZE_KEYS
+    """We only care about normalizing keys, not values"""
+
     def __init__(self, *args, **kwargs):
         # lookup table holding key variations to the actual key
         self.key_lookup = {}
@@ -893,12 +915,15 @@ class DictTree(NormalizeMappingMixin, Dict):
         has no value
 
     .. note::
-        * `_normalize_value` can be called with key's value as None, this
-            means that the value is for the root Node.
+        * `_normalize_value` can be called with `key=None, value=None`, this
+            means ia new node has been created to be added to the tree and
+            `key=None, value=...` is the value being set on the root node
         * `_normalize_value` is called with the node's `.value`, not the
             node itself, this is different than a normal
             `NormalizeMappingMixin` child
     """
+    _flags = NormalizeMappingMixin.NORMALIZE_KEYS
+
     @property
     def pathkeys(self) -> Sequence[Hashable]:
         """Get the path of keys from the absolute head tree to this tree"""
@@ -920,7 +945,6 @@ class DictTree(NormalizeMappingMixin, Dict):
         self.parent = None
         self.key = self._normalize_key(None)
         self.value = self._normalize_value(self.key, None)
-
         super().__init__()
 
     def update(self, *args, **kwargs):
@@ -944,10 +968,8 @@ class DictTree(NormalizeMappingMixin, Dict):
         if len(keys) > 1:
             key = self._normalize_key(keys[0])
             if key not in self:
-                #self.add_node(key, self.create_instance(), None)
                 self._add_node(
                     key,
-#                     self._create_instance(),
                     self._create_node(),
                     self._normalize_path_value(key, value),
                 )
@@ -959,7 +981,6 @@ class DictTree(NormalizeMappingMixin, Dict):
                 key = self._normalize_key(keys[0])
                 value = self._normalize_value(key, value)
                 if key not in self:
-#                     self._add_node(key, self._create_instance(), value)
                     self._add_node(key, self._create_node(), value)
 
                 else:
@@ -980,16 +1001,6 @@ class DictTree(NormalizeMappingMixin, Dict):
     def _create_node(self) -> Self:
         """Internal method. Used in `.set_node` to create the node that will
         be added to the tree"""
-#     def _create_instance(self) -> Self:
-        """Internal method. Called from .add_node and is only responsible
-        for creating an instance of this class.
-
-        The reason this exists is because the __init__ might be customized
-        in a child class and so this can also be customized so nothing fails
-        and .add_node can be left alone since it sets the node properties
-
-        :returns: DictTree instance
-        """
         return type(self)()
 
     def _add_node(self, key: Hashable, node: Self, value: Any):
@@ -1090,13 +1101,15 @@ class DictTree(NormalizeMappingMixin, Dict):
         keys: Iterable[Hashable],
         set_missing: bool = False,
     ) -> Generator[tuple[Iterable[Hashable], Self]]:
-        """Walk each node of the tree in keys.
+        """Walk each node of the `keys` path
 
         Basically, if you passed in ["foo", "bar", "che"] it would first
         yield the node at ["foo"], then ["foo", "bar"], and finally the
         node at ["foo", "bar", "che"]
 
-        :param keys: list[str]|str, the path key(s) to walk
+        :param keys: the path key(s) to walk
+        :param set_missing: if True then missing nodes in the path will be
+            created and added to the tree
         :returns: generator[DictTree]
         """
         d = self

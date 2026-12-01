@@ -152,12 +152,12 @@ class ClasspathFinder(BaseClassFinder):
             <MODULE-NAME>:<CLASS-QUALNAME>) will be ignored and only the
             <CLASS-QUALNAME> will be used
         """
-        super().__init__()
-
         self.prefixes = prefixes or set()
         self.kwargs = kwargs # convenience for default .create_instance
 
-    def _create_instance(self) -> Self:
+        super().__init__()
+
+    def _create_node(self) -> Self:
         """Internal method that makes sure creating sub-instances of this
         class when creating nodes doesn't error out"""
         return type(self)(

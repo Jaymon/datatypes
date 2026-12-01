@@ -350,6 +350,26 @@ class NormalizeMappingMixinTest(TestCase):
         d["foo"] = 2
         self.assertEqual(2, d.get("foo", 1))
 
+    def test__flags(self):
+        class FD(NormalizeMappingMixin, dict):
+            def _normalize_key(self, k: str):
+                return k.lower()
+            def _normalize_value(self, k: str, v: int):
+                return v * v
+
+        d = FD()
+
+        d._flags = d.NORMALIZE_KEYS
+        d["FOO"] = 5
+        self.assertTrue("foo" in d)
+        self.assertEqual(5, d["foo"])
+
+        d._flags = d.NORMALIZE_VALUES
+        d["BAR"] = 3
+        self.assertTrue("BAR" in d)
+        self.assertFalse("bar" in d)
+        self.assertEqual(9, d["BAR"])
+
 
 class IdictTest(TestCase):
     def test_ritems(self):
@@ -1132,6 +1152,28 @@ class DictTreeTest(TestCase):
         values = set([1, 3])
         for n in d.suffixes(["bar", "che"]):
             self.assertTrue(n.value in values)
+
+    def test_child__normalize_value(self):
+        """There was an issue where child classes that actually override
+        `_normalize_value` with a Mapping value and try and set something
+        fail because they actually get a `DictTree` node sometimes because
+        DictTree._add_node called super().__setitem__ to actually set the
+        node into the tree, which would call
+        `._normalize_value` from `NormalizeMappingMixin.__setitem__`, this
+        didn't crop up before because I didn't override `_normalize_value`.
+        This test makes sure it's fixed"""
+        class DT(DictTree):
+            def _normalize_value(self, k: str, v: dict|None):
+                if v is not None:
+                    # this will fail if not fixed
+                    v["_nv_foo"] = 1
+
+                return v
+
+        d = DT()
+        d.set_node(["foo"], {"value": 2})
+        self.assertEqual(1, d["foo"].value["_nv_foo"])
+        self.assertEqual(2, d["foo"].value["value"])
 
 
 class SortedSetTest(TestCase):
