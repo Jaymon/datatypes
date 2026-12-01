@@ -3,7 +3,6 @@
 from .mapping import (
     Dict,
     DictTree,
-    idict,
     Namespace,
     StackNamespace,
     ContextNamespace,

@@ -373,9 +373,7 @@ class NormalizeMappingMixin(object):
                 return v
 
     You can override the `._normalize_key` or `_.normalize_value` methods,
-    which get called anytime you set/get a value. You can check out the idict
-    class for an implementation that uses those methods to allow
-    case-insensitive keys
+    which get called anytime you set/get a value.
 
     Taken from `herd.utils.NormalizeDict`
     """
@@ -447,37 +445,6 @@ class NormalizeMappingMixin(object):
         if (self._flags & self.NORMALIZE_KEYS) != 0:
             keys = map(self._normalize_key, keys)
         return super().ritems(*keys)
-
-
-class idict(NormalizeMappingMixin, Dict):
-    """A case insensitive dictionary, naming convention is meant to mimic
-    python's use of i* for case-insensitive functions and python's built-in
-    dict class (which is why the classname is all lowercase)
-
-    Adapted from `herd.utils.NormalizeDict`
-    """
-    _flags = NormalizeMappingMixin.NORMALIZE_KEYS
-    """We only care about normalizing keys, not values"""
-
-    def __init__(self, *args, **kwargs):
-        # lookup table holding key variations to the actual key
-        self.key_lookup = {}
-
-        super().__init__(*args, **kwargs)
-
-    def _normalize_key(self, k: Hashable) -> Hashable:
-        if k in self.key_lookup:
-            k = self.key_lookup[k]
-
-        else:
-            self.key_lookup[k] = k
-
-            nk = k.lower()
-            if nk in self.key_lookup:
-                k = self.key_lookup[nk]
-            self.key_lookup[nk] = k
-
-        return k
 
 
 class NamespaceMixin(object):

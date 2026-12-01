@@ -1,11 +1,8 @@
-# -*- coding: utf-8 -*-
-
 from .collections import (
     Pool,
     Dict, Dict as Dictionary,
     NormalizeMappingMixin,
     NamespaceMixin,
-    idict, idict as IDict, idict as Idict, idict as iDict,
     AppendList,
     SortedList, SortedList as OrderedList,
     ListIterator,
@@ -165,5 +162,5 @@ from .utils import (
 )
 
 
-__version__ = "0.38.0"
+__version__ = "0.39.0"
 

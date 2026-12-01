@@ -5,7 +5,6 @@ from datatypes.compat import *
 from datatypes.collections.mapping import (
     Pool,
     Dict,
-    idict,
     Namespace,
     StackNamespace,
     ContextNamespace,
@@ -369,56 +368,6 @@ class NormalizeMappingMixinTest(TestCase):
         self.assertTrue("BAR" in d)
         self.assertFalse("bar" in d)
         self.assertEqual(9, d["BAR"])
-
-
-class IdictTest(TestCase):
-    def test_ritems(self):
-        d = idict({
-            "bar": {
-                "foo": [1, 2, 3],
-            },
-            "che": {
-                "bar": {
-                    "foo": [4, 5, 6, 7],
-                }
-            },
-            "boo": 1,
-        })
-
-        items = list(d.ritems("BAR"))
-        self.assertEqual(2, len(items))
-
-        items = list(d.ritems())
-        self.assertEqual(6, len(items))
-
-    def test_create(self):
-        d = idict({
-            "foo": 1,
-            "BAR": 2
-        })
-        self.assertTrue("Foo" in d)
-        self.assertTrue("bar" in d)
-        self.assertEqual(2, len(d))
-
-    def test_keys(self):
-        d = idict()
-
-        d["FOO"] = 1
-        self.assertTrue("foo" in d)
-        self.assertTrue("Foo" in d)
-        self.assertFalse("bar" in d)
-        self.assertEqual(1, d["FOO"])
-
-        d["foo"] = 2
-        self.assertEqual(2, d["FOO"])
-
-    def test_pop(self):
-        d = idict()
-        d["foo"] = 1
-        self.assertEqual(1, d.pop("foo"))
-        self.assertEqual(None, d.pop("foo", None))
-        with self.assertRaises(KeyError):
-            d.pop("foo")
 
 
 class TrieTest(TestCase):
