@@ -918,8 +918,8 @@ class DictTree(NormalizeMappingMixin, Dict):
         """
         self.root = self
         self.parent = None
-        self.key = None
-        self.value = None
+        self.key = self._normalize_key(None)
+        self.value = self._normalize_value(self.key, None)
 
         super().__init__()
 
@@ -947,7 +947,8 @@ class DictTree(NormalizeMappingMixin, Dict):
                 #self.add_node(key, self.create_instance(), None)
                 self._add_node(
                     key,
-                    self._create_instance(),
+#                     self._create_instance(),
+                    self._create_node(),
                     self._normalize_path_value(key, value),
                 )
 
@@ -958,7 +959,8 @@ class DictTree(NormalizeMappingMixin, Dict):
                 key = self._normalize_key(keys[0])
                 value = self._normalize_value(key, value)
                 if key not in self:
-                    self._add_node(key, self._create_instance(), value)
+#                     self._add_node(key, self._create_instance(), value)
+                    self._add_node(key, self._create_node(), value)
 
                 else:
                     self._update_node(
@@ -975,7 +977,10 @@ class DictTree(NormalizeMappingMixin, Dict):
                     self._normalize_value(None, value)
                 )
 
-    def _create_instance(self) -> Self:
+    def _create_node(self) -> Self:
+        """Internal method. Used in `.set_node` to create the node that will
+        be added to the tree"""
+#     def _create_instance(self) -> Self:
         """Internal method. Called from .add_node and is only responsible
         for creating an instance of this class.
 
@@ -1028,7 +1033,7 @@ class DictTree(NormalizeMappingMixin, Dict):
         :param value: this is the destination value since sometimes this might
             be useful for creating the waypoint value in child classes
         """
-        return None
+        return self._normalize_value(key, None)
 
     def trees(self, depth: int = -1) -> Generator[tuple[Sequence[Hashable], Self]]:
         """Iterate through the trees in this tree
