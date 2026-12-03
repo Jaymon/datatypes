@@ -329,7 +329,6 @@ class NormalizeMappingMixinTest(TestCase):
 
     def test_setdefault(self):
         class D(NormalizeMappingMixin, dict): pass
-        #d = NormalizeMappingMixin()
         d = D()
 
         d.setdefault("foo", 1)
@@ -341,7 +340,6 @@ class NormalizeMappingMixinTest(TestCase):
     def test_get(self):
         class D(NormalizeMappingMixin, dict): pass
         d = D()
-        #d = NormalizeMappingMixin()
 
         self.assertEqual(None, d.get("foo"))
         self.assertEqual(1, d.get("foo", 1))
@@ -349,7 +347,7 @@ class NormalizeMappingMixinTest(TestCase):
         d["foo"] = 2
         self.assertEqual(2, d.get("foo", 1))
 
-    def test__flags(self):
+    def test_flags(self):
         class FD(NormalizeMappingMixin, dict):
             def _normalize_key(self, k: str):
                 return k.lower()
@@ -358,12 +356,14 @@ class NormalizeMappingMixinTest(TestCase):
 
         d = FD()
 
-        d._flags = d.NORMALIZE_KEYS
+        d.NORMALIZE_KEYS = True
+        d.NORMALIZE_VALUES = False
         d["FOO"] = 5
         self.assertTrue("foo" in d)
         self.assertEqual(5, d["foo"])
 
-        d._flags = d.NORMALIZE_VALUES
+        d.NORMALIZE_KEYS = False
+        d.NORMALIZE_VALUES = True
         d["BAR"] = 3
         self.assertTrue("BAR" in d)
         self.assertFalse("bar" in d)

@@ -377,15 +377,11 @@ class NormalizeMappingMixin(object):
 
     Taken from `herd.utils.NormalizeDict`
     """
-    NORMALIZE_KEYS: int = 1
-    """Flag to turn on normalizing keys"""
+    NORMALIZE_KEYS: bool = True
+    """Flag to turn on/off normalizing keys"""
 
-    NORMALIZE_VALUES: int = 2
-    """Flag to turn on normalizing values"""
-
-    _flags: int = NORMALIZE_KEYS|NORMALIZE_VALUES
-    """By default normalizing both keys and values is on, but this can be
-    changed in child classes to fine tune functionality"""
+    NORMALIZE_VALUES: bool = True
+    """Flag to turn on/off normalizing values"""
 
     def __init__(self, *args, **kwargs):
         super().__init__()
@@ -393,29 +389,29 @@ class NormalizeMappingMixin(object):
             self.update(*args, **kwargs)
 
     def __setitem__(self, k: Hashable, v: Any):
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
-        if (self._flags & self.NORMALIZE_VALUES) != 0:
+        if self.NORMALIZE_VALUES:
             v = self._normalize_value(k, v)
         return super().__setitem__(k, v)
 
     def __delitem__(self, k: Hashable):
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().__delitem__(k)
 
     def __getitem__(self, k: Hashable) -> Any:
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().__getitem__(k)
 
     def __contains__(self, k: Hashable) -> bool:
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().__contains__(k)
 
     def setdefault(self, k: Hashable, default: Any = None):
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().setdefault(k, default)
 
@@ -426,12 +422,12 @@ class NormalizeMappingMixin(object):
             self[k] = v
 
     def pop(self, k: Hashable, *default: Any) -> Any:
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().pop(k, *default)
 
     def get(self, k: Hashable, default: Any = None) -> Any:
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             k = self._normalize_key(k)
         return super().get(k, default)
 
@@ -442,7 +438,7 @@ class NormalizeMappingMixin(object):
         return v
 
     def ritems(self, *keys: Hashable) -> Generator[tuple[Hashable, Any]]:
-        if (self._flags & self.NORMALIZE_KEYS) != 0:
+        if self.NORMALIZE_KEYS:
             keys = map(self._normalize_key, keys)
         return super().ritems(*keys)
 
@@ -889,7 +885,9 @@ class DictTree(NormalizeMappingMixin, Dict):
             node itself, this is different than a normal
             `NormalizeMappingMixin` child
     """
-    _flags = NormalizeMappingMixin.NORMALIZE_KEYS
+    NORMALIZE_VALUES = False
+    """Turn off normalizing values in parent since `._normalize_value` has
+    a different purpose in this class"""
 
     @property
     def pathkeys(self) -> Sequence[Hashable]:
