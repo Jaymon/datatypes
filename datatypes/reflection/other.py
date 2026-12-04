@@ -446,7 +446,7 @@ class MethodpathFinder(ClasspathFinder):
         This method is similar to `._get_node_module_items` and
         `._get_node_class_items` from parent
         """
-        methods = inspect.getmembers(klass, callable)
+        methods = inspect.getmembers_static(klass, callable)
         for method_name, method in methods:
             k, v = self._get_node_method_item(
                 method_name,
