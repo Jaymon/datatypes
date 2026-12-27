@@ -1469,11 +1469,18 @@ class Path(String):
 
 class Dirpath(Path):
     """Represents a directory so extends Path with methods to iterate through
-    a directory"""
+    a directory. With no path parts, defaults to the current directory."""
     @property
     def iterator(self):
         """Returns an iterator for this directory"""
         return self.iterator_class()(self)
+
+    @classmethod
+    def normpath(cls, *parts, **kwargs):
+        if not parts:
+            parts = (".",)
+
+        return super().normpath(*parts, **kwargs)
 
     @classmethod
     def cwd(cls):
@@ -1482,7 +1489,7 @@ class Dirpath(Path):
 
         https://docs.python.org/3/library/pathlib.html#pathlib.Path.cwd
         """
-        return cls.create_dir(os.getcwd())
+        return cls.create_dir(".")
 
     @classmethod
     def home(cls):

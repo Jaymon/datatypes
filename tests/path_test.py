@@ -469,6 +469,13 @@ class _PathTestCase(PathTest):
 class DirpathTest(_PathTestCase):
     path_class = Dirpath
 
+    def test_no_parts(self):
+        dp = Dirpath()
+        self.assertEqual(Dirpath("."), dp)
+        self.assertEqual(Dirpath.cwd(), dp)
+        self.assertEqual(os.getcwd(), dp.path)
+        self.assertTrue(dp.is_dir())
+
     def test_normpaths_1(self):
         ds = self.path_class.normpaths(
             {"foo": ["bar", "che"]},
