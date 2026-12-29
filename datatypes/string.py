@@ -937,6 +937,9 @@ class Character(String):
     """Represents a unicode (UTF-8) character, a unicode character is a set of
     unicode codepoints
 
+    Named Unicode escapes (\\N{name}) are resolved with unicodedata.lookup,
+    which raises KeyError for unknown names.
+
     :Example:
         ch = Character("A")
         ch.hex # "0041"
@@ -973,6 +976,13 @@ class Character(String):
             if re.match(r"^(?:[uU]\+)?[a-fA-F0-9]{4,}(?:[\s_-](?:[uU]\+)?[a-fA-F0-9]{4,})*$", v):
                 # split strings like ZZZZ-ZZZZ-ZZZZ or U+ZZZZ u+zzzz etc.
                 codepoints = re.split(r"[\s_-]+", v)
+
+            elif r"\N{" in v:
+                codepoints = re.sub(
+                    r"\\N\{([^{}]+)\}",
+                    lambda match: unicodedata.lookup(match.group(1)),
+                    v
+                )
 
             else:
                 # we have actual unicode codepoints (eg, sequence of \UZZZZZZZZ or \uZZZZ)
