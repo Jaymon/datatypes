@@ -1347,6 +1347,26 @@ class TempDirpathTest(TestCase):
         self.assertTrue(f.exists())
         self.assertTrue(f.read_text())
 
+    def test_write_text(self):
+        d = TempDirpath()
+        name = "foo/bar.txt"
+        count = d.write_text(name, "café", encoding="latin-1")
+        self.assertEqual(4, count)
+        self.assertEqual(b"caf\xe9", d.file_bytes(name))
+
+        self.assertEqual(0, d.write_text(name, ""))
+        self.assertEqual("", d.file_text(name))
+
+    def test_write_bytes(self):
+        d = TempDirpath()
+        name = "foo/bar.dat"
+        data = b"\x00\xff"
+        self.assertEqual(len(data), d.write_bytes(name, data))
+        self.assertEqual(data, d.file_bytes(name))
+
+        self.assertEqual(0, d.write_bytes(name, b""))
+        self.assertEqual(b"", d.file_bytes(name))
+
     def test_add_dir(self):
         d = TempDirpath()
         f = d.add_dir("foo")

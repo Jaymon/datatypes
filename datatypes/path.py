@@ -1983,6 +1983,14 @@ class Dirpath(Path):
     def get_dir(self, *parts, **kwargs):
         return self.child_dir(*parts, **kwargs)
 
+    def write_text(self, target, data, **kwargs):
+        """Write text to a child file and return the character count."""
+        return self.child_file(target).write_text(data, **kwargs)
+
+    def write_bytes(self, target, data, **kwargs):
+        """Write bytes to a child file and return the byte count."""
+        return self.child_file(target).write_bytes(data, **kwargs)
+
     def file_text(self, *parts):
         """return the text of the basename file in this directory"""
         output_file = self.create_file(self.path, *parts)
