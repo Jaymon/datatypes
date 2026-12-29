@@ -829,11 +829,9 @@ class HTTPClient(object):
         :param password: str
         """
         credentials = base64.b64encode(
-            "{}:{}".format(username, password).encode(),
+            f"{username}:{password}".encode(),
         ).strip()
-        #credentials = Base64.encode("{}:{}".format(username, password))
-        auth_string = "Basic {}".format(credentials)
-        self.headers["Authorization"] = auth_string
+        self.headers["Authorization"] = f"Basic {credentials.decode()}"
 
     def token_auth(self, token):
         """add bearer TOKEN auth to this client"""

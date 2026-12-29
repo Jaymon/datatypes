@@ -398,6 +398,7 @@ class HTTPClientTest(TestCase):
         """Adopted from endpoints.tests.client on 11-15-2024"""
         c = HTTPClient("http://localhost")
         c.basic_auth("foo", "bar")
+        self.assertFalse("b'" in c.headers["Authorization"])
         self.assertTrue(c.headers["Authorization"].startswith("Basic "))
         self.assertRegex(c.headers["authorization"], r"Basic\s+[a-zA-Z0-9=]+")
 
