@@ -486,6 +486,18 @@ class CharacterTest(TestCase):
         u = Character(codepoints)
         self.assertEqual(codepoints.split("-"), u.hexes)
 
+    def test_named_unicode_escapes(self):
+        ch = Character(r"\N{WOMAN}\N{ZERO WIDTH JOINER}\N{PERSONAL COMPUTER}")
+        self.assertEqual(["1F469", "200D", "1F4BB"], ch.hexes)
+
+    def test_named_escape_in_text(self):
+        ch = Character(r"\N{LATIN CAPITAL LETTER F}ACE")
+        self.assertEqual("FACE", ch)
+
+    def test_unknown_unicode_name(self):
+        with self.assertRaises(KeyError):
+            Character(r"\N{NOT A UNICODE NAME}")
+
     def test_names_1(self):
         codepoints = ["200D"]
         u = Character(codepoints)
