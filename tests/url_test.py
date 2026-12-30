@@ -21,6 +21,19 @@ class UrlTest(TestCase):
         qkw = Url.parse_query("che/")
         self.assertEqual("True", qkw["che/"])
 
+    def test_relative_dot_paths(self):
+        for path in ("../foo/bar", "./foo/bar", "../../foo", ".."):
+            with self.subTest(path=path):
+                u = Url(path)
+                self.assertEqual(path, str(u))
+                self.assertEqual(path, u.path)
+                self.assertFalse(u.has_hostname())
+
+        u = Url("..?page=2#top")
+        self.assertEqual("..", u.path)
+        self.assertEqual("page=2", u.query)
+        self.assertEqual("top", u.fragment)
+
     def test_host_trailing_slash(self):
         u = Url("example.com/foo/bar")
         self.assertEqual("example.com", u.hostloc)

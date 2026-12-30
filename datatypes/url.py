@@ -248,8 +248,9 @@ class Url(String):
 
             else:
                 s = String(urlstring)
-                part = s.split("/", maxsplit=1)[0]
-                has_host = "." in part or ":" in part \
+                part = re.split(r"[/#?]", s, maxsplit=1)[0]
+                has_host = ("." in part and part not in (".", "..")) \
+                    or ":" in part \
                     or part.lower().startswith("localhost") \
                     or part.startswith("127.0.0.1")
 
