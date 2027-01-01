@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # This module was moved from decorators on 1-19-2023 and .descriptor.method was
 # added
 from .. import logging
@@ -11,9 +10,6 @@ logging.setdefault(__name__, "INFO")
 
 from .base import (
     Decorator,
-    InstanceDecorator,
-    ClassDecorator,
-    FuncDecorator,
 )
 from .descriptor import (
     property,

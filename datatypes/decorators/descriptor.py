@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 https://docs.python.org/3/howto/descriptor.html
 
@@ -7,7 +6,7 @@ import logging
 import types
 
 from ..compat import *
-from .base import FuncDecorator
+from .base import Decorator
 
 
 logger = logging.getLogger(__name__)
@@ -21,7 +20,7 @@ class method(object):
         * https://stackoverflow.com/a/28238047
         * https://stackoverflow.com/questions/18078744/
 
-    :Example:
+    :example:
         class Foo(object):
             @method
             def bar(self):
@@ -178,7 +177,7 @@ class classproperty(property):
         In version 3.9 class methods could wrap other descriptors
         such as property() but that functionaliy was removed in 3.11
 
-    :Example:
+    :example:
         class Foo(object):
             @classproperty
             def bar(cls):
@@ -208,7 +207,7 @@ class classproperty(property):
         )
 
 
-class property(FuncDecorator):
+class property(Decorator):
     """A replacement for the built-in @property that enables extra
     functionality
 
@@ -281,7 +280,7 @@ class property(FuncDecorator):
             # cache
             self.cached = False
 
-    def decorate(self, method, *args, **kwargs):
+    def decorate_func(self, method, *args, **kwargs):
         if "setter" in kwargs:
             ret = self.setter(method)
 
@@ -430,53 +429,4 @@ class cachedproperty(property):
         if not self.name:
             self.name = name
         self.cached = True
-
-
-class aliasmethods(FuncDecorator):
-    """Allows setting alias method names on an instance method
-
-    NOTE -- This only works for instance methods, it doesn't play nice with
-        @property or @classmethod decorators or any other decorators
-
-    NOTE -- This has to be the outermost decorator otherwise __set_name__
-        won't be called and the decorator won't work. TODO -- go through
-        any __wrapped__ methods and call __set_name__ if it exists
-
-    :Example:
-        class Foo(object):
-            @aliasmethods("boo", "che")
-            def bar(self, left, right):
-                return left + right
-
-        f = Foo()
-        f.bar(1, 2) # 3
-        f.boo(2, 3) # 5
-        f.che(3, 4) # 7
-
-    https://docs.python.org/3/reference/datamodel.html#class-object-creation
-    """
-    class descriptor_class(object):
-        def __init__(self, f, *aliases, **kwargs):
-            self.f = f
-            self.aliases = aliases
-
-        def __set_name__(self, cls, name):
-            self.name = name
-            self.cls = cls
-            self.m = types.MethodType(self.f, cls)
-
-            setattr(cls, name, self.m)
-
-            for alias in self.aliases:
-                setattr(cls, alias, self.m)
-
-    def decorate(self, f, *aliases, **kwargs):
-        """Allows aliases to be set on the wrapped function f
-
-        :param f: callable, the instance method being wrapped
-        :param *aliases: list[str], one or more aliase names
-        :param **kwargs: currently ignored
-        :returns: descriptor
-        """
-        return self.descriptor_class(f, *aliases, **kwargs)
 

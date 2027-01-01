@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 import warnings
 import inspect
 
 from ..compat import *
-from .base import FuncDecorator, Decorator
+from .base import Decorator
 
 
-class cache(FuncDecorator):
+class cache(Decorator):
     """run the decorated function only once for the given arguments
 
     in python 3+ it's better to use functools.cache or functools.lru_cache if
@@ -18,7 +17,7 @@ class cache(FuncDecorator):
     isn't hashable (like a method on a dict child classe) since it will try
     and use the `self` passed into the method as the value to cache
 
-    :Example:
+    :example:
         @cache
         def func(x):
             print("adding")
@@ -47,7 +46,7 @@ class cache(FuncDecorator):
         d["foo"] = 2
         func(d, 1) # 1 instead of 2 because value was already cached
     """
-    def decorate(self, f, *cache_args, **cache_kwargs):
+    def decorate_func(self, f, *cache_args, **cache_kwargs):
         def wrapped(*args, **kwargs):
             name = str(hash(f))
             if args:

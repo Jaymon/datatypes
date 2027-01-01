@@ -43,9 +43,6 @@ from .datetime import (
 )
 from .decorators import (
     Decorator,
-    InstanceDecorator,
-    ClassDecorator,
-    FuncDecorator,
     property,
     cachedproperty, cachedproperty as cached_property,
     classproperty,
@@ -162,5 +159,5 @@ from .utils import (
 )
 
 
-__version__ = "0.40.0"
+__version__ = "0.50.0"
 

@@ -1,19 +1,20 @@
-# -*- coding: utf-8 -*-
 import functools
 import inspect
 import re
-
+from collections.abc import Callable
+from typing import Any, Self
 
 from ..compat import *
 from .. import logging
 
 
-logger = logging.getLogger(__name__)
+#logger = logging.getLogger(__name__)
 
 
 class Decorator(object):
-    """A decorator class that you can be extended that allows you to do normal
-    decorators with no arguments, or a decorator with arguments
+    """A decorator class that can be extended to allow you to handle
+    decorators with no arguments, and decorators with arguments using the
+    same code paths
 
     May be invoked as a simple, argument-less decorator (eg, `@decorator`) or
     with arguments customizing its behavior (eg,`@decorator(*args, **kwargs)`).
@@ -23,83 +24,71 @@ class Decorator(object):
     decorate_class() method to decorate classes.
 
     based off of the task decorator in Fabric
-    https://github.com/fabric/fabric/blob/master/fabric/decorators.py#L15
+    * https://github.com/fabric/fabric/blob/master/fabric/decorators.py#L15
 
     with modifications inspired by --
-    https://wiki.python.org/moin/PythonDecoratorLibrary#Class_method_decorator_using_instance
-    https://wiki.python.org/moin/PythonDecoratorLibrary#Creating_decorator_with_optional_arguments
+    * https://wiki.python.org/moin/PythonDecoratorLibrary#Class_method_decorator_using_instance
+    * https://wiki.python.org/moin/PythonDecoratorLibrary#Creating_decorator_with_optional_arguments
 
     other links --
-    http://pythonconquerstheuniverse.wordpress.com/2012/04/29/python-decorators/
-    http://stackoverflow.com/questions/739654/
-    http://stackoverflow.com/questions/666216/decorator-classes-in-python
+    * http://pythonconquerstheuniverse.wordpress.com/2012/04/29/python-decorators/
+    * http://stackoverflow.com/questions/739654/
+    * http://stackoverflow.com/questions/666216/decorator-classes-in-python
     """
-    wrapped_call = ""
-    """will hold either __new__ or __call__ depending on which of those contains
-    the arg to wrap with the decorator as inferred by this class"""
-
     def __new__(cls, *args, **kwargs):
         instance = super().__new__(cls)
 
-        instance.decorator_args = args
-        instance.decorator_kwargs = kwargs
+        instance.owner = None
+        instance.target = None
+        instance.name = None
+        instance.decorator_args = ()
+        instance.decorator_kwargs = {}
 
-        if instance.is_possible_wrap_call(*args, **kwargs):
-            #functools.update_wrapper(instance, args[0], updated=())
-            if instance.is_class(args[0]):
-                instance.update_class_wrapper(instance, args[0])
+        if instance._is_possible_wrap_call(*args, **kwargs):
+            if instance._is_class(args[0]):
+                instance.target = args[0]
+                instance.owner = args[0]
+                instance._update_class_wrapper(instance, args[0])
 
-                logger.debug("__new__ returning wrapped class")
-                try:
-                    instance.wrapped_call = "__new__"
-                    # here we do some magic stuff to return the class back in
-                    # case this is a class decorator, we do this so we don't
-                    # wrap the class, thus causing things like isinstance()
-                    # checks to fail or the class variables being hidden
-                    instance = instance.decorate_class(args[0])
+                # here we do some magic stuff to return the class back in
+                # case this is a class decorator, we do this so we don't
+                # wrap the class, thus causing things like isinstance()
+                # checks to fail or the class variables being hidden
+                instance = instance.decorate_class(args[0])
 
-                except NotImplementedError:
-                    logger.debug(
-                        "Classes are not supported with this decorator"
-                    )
-                    instance.wrapped_call = "__call__"
-
-                except TypeError:
-                    # there are a few reasons this might fail, for example, the
-                    # decorator could expect some arguments, but if it does fail
-                    # we'll just assume we should treat the passed in values as
-                    # the decorators arguments
-                    logger.debug("__new__ failed ambiguous class wrap")
-                    instance.wrapped_call = "__call__"
+            elif instance._is_function(args[0]):
+                instance.target = instance.decorate_func(args[0])
+                instance._update_func_wrapper(instance, args[0])
 
             else:
-                instance.update_func_wrapper(instance, args[0])
+                instance.decorator_args = args
+                instance.decorator_kwargs = kwargs
 
         else:
-            logger.debug(
-                "__new__ arguments are not wrappable, "
-                "so __call__ is the wrap call"
-            )
-            instance.wrapped_call = "__call__"
+            instance.decorator_args = args
+            instance.decorator_kwargs = kwargs
 
         return instance
 
-    def is_class(self, arg):
-        return isinstance(arg, type)
+    def _is_class(self, target: type|Any) -> bool:
+        return isinstance(target, type)
+#         return inspect.isclass(target)
 
-    def is_function(self, arg):
-        return inspect.isroutine(arg)
+    def _is_function(self, target: Callable|Any) -> bool:
+        return (
+            inspect.isroutine(target)
+#             or inspect.isfunction(target)
+#             or inspect.ismethod(target)
+            or isinstance(target, (classmethod, staticmethod))
+        )
 
-    def is_possible_wrap_call(self, *args, **kwargs):
-        ret = False
-        if len(args) == 1 and not kwargs:
-            ret = self.is_wrappable(args[0])
-        return ret
+    def _is_wrappable(self, target: type|Callable|Any) -> bool:
+        return self._is_function(target) or self._is_class(target)
 
-    def is_wrappable(self, arg):
-        return self.is_function(arg) or self.is_class(arg)
+    def _is_possible_wrap_call(self, *args, **kwargs) -> bool:
+        return len(args) == 1 and not kwargs
 
-    def update_func_wrapper(self, wrapper, wrapped):
+    def _update_func_wrapper(self, wrapper: Self|Callable, wrapped: Callable):
         wrapper.__orig_module__ = wrapper.__module__
         wrapper.__orig_name__ = getattr(wrapper, "__name__", "<UNKNOWN>")
         wrapper.__orig_qualname__ = getattr(
@@ -113,8 +102,7 @@ class Decorator(object):
         # https://docs.python.org/3/library/functools.html#functools.update_wrapper
         functools.update_wrapper(wrapper, wrapped, updated=())
 
-    def update_class_wrapper(self, wrapper, wrapped):
-
+    def _update_class_wrapper(self, wrapper: Self|type, wrapped: type):
         wrapper.__orig_module__ = wrapper.__module__
         wrapper.__orig_doc__ = wrapper.__doc__
         wrapper.__orig_decorator__ = self
@@ -129,174 +117,67 @@ class Decorator(object):
 
         functools.update_wrapper(wrapper, wrapped, updated=())
 
-#         wrapper.__name__ = wrapped.__name__
-#         wrapper.__module__ = wrapped.__module__
-#         wrapper.__doc__ = wrapped.__doc__
-#         wrapper.__wrapped__ = wrapped
+    def __set_name__(self, owner: type, name: str):
+        self.owner = owner
+        self.name = name
 
-    def wrap(self, wrapped, *decorator_args, **decorator_kwargs):
-        if self.is_function(wrapped):
-            logger.debug("Calling decorate_func()")
-            ret = self.decorate_func(
-                wrapped,
-                *decorator_args,
-                **decorator_kwargs
-            )
+    def __call__(self, *args, **kwargs):
+        if self.target is None:
+            # The decorator is being applied to something.
+            if not self._is_possible_wrap_call(*args, **kwargs):
+                raise TypeError("Expected exactly one decorated object")
 
-            self.update_func_wrapper(ret, wrapped)
+            if self._is_class(args[0]):
+                self.target = self.decorate_class(
+                    args[0],
+                    *self.decorator_args,
+                    **self.decorator_kwargs,
+                )
 
-        elif self.is_class(wrapped):
-            logger.debug("Calling decorate_class()")
-            ret = self.decorate_class(
-                wrapped,
-                *decorator_args,
-                **decorator_kwargs
-            )
+                self._update_class_wrapper(self, args[0])
 
-            self.update_class_wrapper(ret, wrapped)
+                return self.target
 
-        else:
-            raise ValueError("wrapped is not a class or a function")
+            elif self._is_function(args[0]):
+                self.target = self.decorate_func(
+                    args[0],
+                    *self.decorator_args,
+                    **self.decorator_kwargs,
+                )
 
-        return ret
+                self._update_func_wrapper(self, args[0])
 
-    def __get__(self, instance, instance_class):
-        """
-        having this method here turns the class into a descriptor used when
-        there is no (...) on the decorator, this is only called when the
-        decorator is on a method, it won't be called when the decorator is on a
-        non class method (ie, just a normal function), it also won't fire when
-        the decorated method is a classmethod
-        """
-        logger.debug("__new__ was the wrap call because __get__ called")
+                return self
 
-        # we now know the __new__ call was a wrap_call and there are no
-        # decorator arguments
-        wrapped = self.decorator_args[0]
-        inner_wrapper = self.decorate_func(wrapped)
-        self.update_func_wrapper(inner_wrapper, wrapped)
-        self.wrapped_call = "__new__"
+            else:
+                raise TypeError(f"Unsupported decorated object: {target!r}")
+
+        # The decorator has already been applied.
+        return self.target(*args, **kwargs)
+#         return self.invoke(self.target, *args, **kwargs)
+
+    def __get__(self, instance: object, owner: type|None = None):
+        if self.target is None:
+            return self
+
+        inner_wrapper = self.target.__get__(instance, owner)
 
         if inspect.iscoroutinefunction(inner_wrapper):
             async def outer_wrapper(*args, **kwargs):
-                if instance is None:
-                    return await inner_wrapper(*args, **kwargs)
-
-                else:
-                    return await inner_wrapper(instance, *args, **kwargs)
+                return await inner_wrapper(*args, **kwargs)
 
         else:
             def outer_wrapper(*args, **kwargs):
-                if instance is None:
-                    return inner_wrapper(*args, **kwargs)
-                else:
-                    return inner_wrapper(instance, *args, **kwargs)
+                return inner_wrapper(*args, **kwargs)
 
-        self.update_func_wrapper(outer_wrapper, inner_wrapper)
-
+        self._update_func_wrapper(outer_wrapper, inner_wrapper)
         return outer_wrapper
 
-    def __call__(self, *args, **kwargs):
-        """call is used when there are (...) on the decorator or when there are
-        no (...) and the actual wrapped thing (function/method/class) is called
-        """
-        invoke = False
-        ambiguous = False
-        decorator_args = ()
-        decorator_kwargs = {}
-
-        if self.wrapped_call == "__call__":
-            logger.debug("__call__ is the wrap call")
-            decorator_args = self.decorator_args
-            decorator_kwargs = self.decorator_kwargs
-            wrapped = args[0]
-
-        elif self.wrapped_call == "__new__":
-            logger.debug("__new__ is the wrap call")
-            decorator_args = ()
-            decorator_kwargs = {}
-            wrapped = self.decorator_args[0]
-            invoke = True
-
-        else:
-            if self.is_possible_wrap_call(*args, **kwargs):
-                logger.debug("__call__ could be a wrap call")
-
-                decorator_args = self.decorator_args
-                decorator_kwargs = self.decorator_kwargs
-                self.wrapped_call = "__call__"
-
-                is_possible = self.is_possible_wrap_call(
-                    *self.decorator_args,
-                    **self.decorator_kwargs
-                )
-                if is_possible:
-                    logger.debug("__new__ could be a wrap call also")
-
-                    # this is the tough one, we have some possibilities:
-                    # 1. the __new__ call contained a callback or class passed
-                    #    to the decorator 
-                    # 2. the decorator had nothing (eg, @dec) and the wrapped
-                    #    arg takes only a function or callback as its one
-                    #    argument
-                    #
-                    # I'm going to assume that the function/class was passed
-                    # into the decorator so the __new__ call contained decorator
-                    # arguments
-                    wrapped = args[0]
-                    ambiguous = True
-
-                    logger.debug(
-                        "choosing __call__ as wrapped call over __new__"
-                    )
-
-                else:
-                    logger.debug("choosing __call__ as wrapped call")
-                    wrapped = args[0]
-
-            else:
-                logger.debug(
-                    "__call__ arguments are not wrappable, "
-                    "so __new__ is the wrap call"
-                )
-                wrapped = self.decorator_args[0]
-                invoke = True
-                self.wrapped_call = "__new__"
-
-        try:
-            ret = self.wrap(wrapped, *decorator_args, **decorator_kwargs)
-
-        except NotImplementedError as e:
-            if ambiguous:
-                # we guessed wrong
-                logger.debug(
-                    "Unsupported guess, swapping __call__ and __new__ arguments"
-                )
-                self.wrapped_call = "__new__"
-                ret = self(*args, **kwargs)
-
-            else:
-                raise
-
-        if invoke:
-            logger.debug("Invoking decorated value")
-            try:
-                ret = ret(*args, **kwargs)
-
-            except (TypeError, NotImplementedError) as e:
-                # we guessed wrong
-                if ambiguous:
-                    logger.debug(
-                        "Failed ambiguous wrap, "
-                        "swapping __call__ and __new__ arguments"
-                    )
-                    self.wrapped_call = "__new__"
-                    ret = self(*args, **kwargs)
-
-                else:
-                    raise
-
-        return ret
+#         @functools.wraps(bound)
+#         def wrapper(*args, **kwargs):
+#             return self.invoke(bound, *args, **kwargs)
+# 
+#         return wrapper
 
     def decorate_func(self, func, *decorator_args, **decorator_kwargs):
         """override this in a child class with your own logic, it must return a
@@ -309,13 +190,14 @@ class Decorator(object):
             (eg, @dec(foo=1))
         :returns: the wrapped func with our decorator func
         """
-        raise NotImplementedError(
-            "decorator {} does not support function decoration".format(
-                self.__class__.__name__
-            )
-        )
+        return func
+#         raise NotImplementedError(
+#             "decorator {} does not support function decoration".format(
+#                 self.__class__.__name__
+#             )
+#         )
 
-    def decorate_class(self, wrapped_class, *decorator_args, **decorator_kwargs):
+    def decorate_class(self, klass, *decorator_args, **decorator_kwargs):
         """override this in a child class with your own logic, it must return a
         function that returns klass or the like
 
@@ -326,87 +208,10 @@ class Decorator(object):
             (eg, @dec(foo=1))
         :returns: the wrapped class
         """
-        raise NotImplementedError(
-            "decorator {} does not support class decoration".format(
-                self.__class__.__name__
-            )
-        )
-
-
-class InstanceDecorator(Decorator):
-    """only decorate instances of a class"""
-    def is_wrappable(self, arg):
-        return self.is_class(arg)
-
-    def decorate(self, instance, *decorator_args, **decorator_kwargs):
-        """
-        override this in a child class with your own logic, it must return an
-        instance of a class
-
-        :param instance: object, the class instance being decorated
-        :param decorator_args: tuple, the arguments passed into the decorator
-            (eg, @dec(1, 2))
-        :param decorator_kwargs: dict, the named args passed into the decorator
-            (eg, @dec(foo=1))
-        """
-        raise NotImplementedError("Define this method in your child class")
-
-    def decorate_class(self, wrapped_class, *decorator_args, **decorator_kwargs):
-        """where the magic happens, this wraps a class to call our decorate
-        method in the init of the class
-        """
-        class ChildClass(wrapped_class):
-            def __init__(slf, *args, **kwargs):
-                super(ChildClass, slf).__init__(*args, **kwargs)
-                self.decorate(
-                    slf, *decorator_args, **decorator_kwargs
-                )
-
-        return ChildClass
-
-
-class ClassDecorator(Decorator):
-    """only decorate a class"""
-    def is_wrappable(self, arg):
-        return self.is_class(arg)
-
-    def decorate(self, wrapped_class, *decorator_args, **decorator_kwargs):
-        """
-        override this in a child class with your own logic, it must return a
-        class object
-
-        :param wrapped_class: type, the class being decorated
-        :param decorator_args: tuple, the arguments passed into the decorator
-            (eg, @dec(1, 2))
-        :param decorator_kwargs: dict, the named args passed into the decorator
-            (eg, @dec(foo=1))
-        :returns: type, the class object
-        """
-        raise NotImplementedError("Define this method in your child class")
-
-    def decorate_class(self, wrapped_class, *args, **kwargs):
-        return self.decorate(wrapped_class, *args, **kwargs)
-
-
-class FuncDecorator(Decorator):
-    """only decorate functions/methods"""
-    def is_wrappable(self, arg):
-        return self.is_function(arg)
-
-    def decorate(self, func, *decorator_args, **decorator_kwargs):
-        """
-        override this in a child class with your own logic, it must return a
-        function that calls self.func
-
-        :param func: callable, the function being decorated
-        :param decorator_args: tuple, the arguments passed into the decorator
-            (eg, @dec(1, 2))
-        :param decorator_kwargs: dict, the named args passed into the decorator
-            (eg, @dec(foo=1))
-        :returns: callable, the function that wraps func
-        """
-        raise NotImplementedError("Define this method in your child class")
-
-    def decorate_func(self, func, *args, **kwargs):
-        return self.decorate(func, *args, **kwargs)
+        return klass
+#         raise NotImplementedError(
+#             "decorator {} does not support class decoration".format(
+#                 self.__class__.__name__
+#             )
+#         )
 

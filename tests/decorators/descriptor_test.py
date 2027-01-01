@@ -9,7 +9,6 @@ from datatypes.decorators.descriptor import (
     classmethod,
     instancemethod,
     staticmethod,
-    aliasmethods,
     cachedproperty,
 )
 
@@ -707,20 +706,4 @@ class CachedpropertyTest(TestCase):
 
         f.bar = f.bar + 5
         self.assertTrue(7 == f.bar == f.bar)
-
-
-class AliasMethodsTest(TestCase):
-    """
-    https://github.com/Jaymon/datatypes/issues/49
-    """
-    def test___set_name__(self):
-        class Foo(object):
-            @aliasmethods("bar", "che")
-            def foo(self, *args, **kwargs):
-                return 1
-
-        f = Foo()
-        self.assertEqual(1, f.foo())
-        self.assertEqual(1, f.bar())
-        self.assertEqual(1, f.che())
 
