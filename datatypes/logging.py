@@ -2,8 +2,7 @@ from logging import * # allow this module as a passthrough for builtin logging
 from logging import (
     config,
     root,
-    _acquireLock,
-    _releaseLock,
+    _lock,
 )
 import logging # access to stdlib if needed
 import sys
@@ -444,16 +443,12 @@ class Logger(Logger):
         https://docs.python.org/3/library/logging.html#logging.basicConfig
         """
         if len(self.handlers) == 0:
-            _acquireLock()
-            try:
+            with _lock:
                 kwargs = _get_quick_config(**kwargs)
                 log_handler = StreamHandler(stream=kwargs["stream"])
                 log_handler.setFormatter(Formatter(kwargs["format"]))
                 self.addHandler(log_handler)
                 self.setLevel(kwargs["level"])
-
-            finally:
-                _releaseLock()
 
     def getEffectiveLevelName(self) -> str:
         """Similar to the `.getEffectiveLevel` but returns the string
