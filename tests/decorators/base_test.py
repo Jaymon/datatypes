@@ -10,9 +10,12 @@ class ClassDecoratorTest(TestCase):
 
     def test_on_class(self):
         class dec(Decorator):
-            def decorate_class(self, klass, *dec_a, **dec_kw):
-                if dec_a:
-                    klass.val = dec_a[0]
+            dec_a = None
+            def __init__(self, *dec_a):
+                self.dec_a = dec_a
+            def decorate_class(self, klass):
+                if self.dec_a:
+                    klass.val = self.dec_a[0]
                 else:
                     klass.val = 1
 
@@ -315,9 +318,11 @@ class FuncDecoratorTest(IsolatedAsyncioTestCase):
 
     def test_params_on_classmethod(self):
         class dec(Decorator):
-            def decorate_func(self, func, *decorator_args, **dec_kw):
+            def __init__(self, *decorator_args):
+                self.decorator_args = decorator_args
+            def decorate_func(self, func):
                 def wrapper(cls, test_instance, *args, **kwargs):
-                    test_instance.assertEqual((1, 2), decorator_args)
+                    test_instance.assertEqual((1, 2), self.decorator_args)
                     return func(cls, test_instance, *args, **kwargs)
                 return wrapper
 
@@ -408,11 +413,15 @@ class FuncDecoratorTest(IsolatedAsyncioTestCase):
 
     def test_params_on_method(self):
         class dec(Decorator):
-            def decorate_func(self, func, *decorator_args, **dec_kw):
+            def __init__(self, a: int, b: int):
+                self.a = a
+                self.b = b
+            def decorate_func(self, func):
+                decorator_args = self.a, self.b
+
                 def wrapper(self, test_instance, *args, **kwargs):
                     test_instance.assertEqual((1, 2), decorator_args)
                     return func(self, test_instance, *args, **kwargs)
-
                 return wrapper
 
         class Foo(object):

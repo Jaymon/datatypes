@@ -41,8 +41,6 @@ class Decorator(object):
         instance.owner = None
         instance.target = None
         instance.name = None
-        instance.decorator_args = ()
-        instance.decorator_kwargs = {}
 
         if instance._is_possible_wrap_call(*args, **kwargs):
             if instance._is_class(args[0]):
@@ -60,25 +58,14 @@ class Decorator(object):
                 instance.target = instance.decorate_func(args[0])
                 instance._update_func_wrapper(instance, args[0])
 
-            else:
-                instance.decorator_args = args
-                instance.decorator_kwargs = kwargs
-
-        else:
-            instance.decorator_args = args
-            instance.decorator_kwargs = kwargs
-
         return instance
 
     def _is_class(self, target: type|Any) -> bool:
         return isinstance(target, type)
-#         return inspect.isclass(target)
 
     def _is_function(self, target: Callable|Any) -> bool:
         return (
             inspect.isroutine(target)
-#             or inspect.isfunction(target)
-#             or inspect.ismethod(target)
             or isinstance(target, (classmethod, staticmethod))
         )
 
@@ -128,23 +115,13 @@ class Decorator(object):
                 raise TypeError("Expected exactly one decorated object")
 
             if self._is_class(args[0]):
-                self.target = self.decorate_class(
-                    args[0],
-                    *self.decorator_args,
-                    **self.decorator_kwargs,
-                )
-
+                self.target = self.decorate_class(args[0])
                 self._update_class_wrapper(self, args[0])
 
                 return self.target
 
             elif self._is_function(args[0]):
-                self.target = self.decorate_func(
-                    args[0],
-                    *self.decorator_args,
-                    **self.decorator_kwargs,
-                )
-
+                self.target = self.decorate_func(args[0])
                 self._update_func_wrapper(self, args[0])
 
                 return self
@@ -154,7 +131,6 @@ class Decorator(object):
 
         # The decorator has already been applied.
         return self.target(*args, **kwargs)
-#         return self.invoke(self.target, *args, **kwargs)
 
     def __get__(self, instance: object, owner: type|None = None):
         if self.target is None:
@@ -173,45 +149,27 @@ class Decorator(object):
         self._update_func_wrapper(outer_wrapper, inner_wrapper)
         return outer_wrapper
 
-#         @functools.wraps(bound)
-#         def wrapper(*args, **kwargs):
-#             return self.invoke(bound, *args, **kwargs)
-# 
-#         return wrapper
-
-    def decorate_func(self, func, *decorator_args, **decorator_kwargs):
+    def decorate_func(self, func: Callable) -> Callable:
         """override this in a child class with your own logic, it must return a
         function that calls self.func
 
+        :example:
+            def decorator_func(self, func: Callable):
+                def wrapper(*args, **kwargs):
+                    return func(*args, **kwargs)
+                return wrapper
+
         :param func: callable, the function being decorated
-        :param decorator_args: tuple, the arguments passed into the decorator
-            (eg, @dec(1, 2))
-        :param decorator_kwargs: dict, the named args passed into the decorator
-            (eg, @dec(foo=1))
         :returns: the wrapped func with our decorator func
         """
         return func
-#         raise NotImplementedError(
-#             "decorator {} does not support function decoration".format(
-#                 self.__class__.__name__
-#             )
-#         )
 
-    def decorate_class(self, klass, *decorator_args, **decorator_kwargs):
+    def decorate_class(self, klass: type) -> type:
         """override this in a child class with your own logic, it must return a
         function that returns klass or the like
 
         :param wrapped_class: type, the class object that is being decorated
-        :param decorator_args: tuple, the arguments passed into the decorator
-            (eg, @dec(1, 2))
-        :param decorator_kwargs: dict, the named args passed into the decorator
-            (eg, @dec(foo=1))
         :returns: the wrapped class
         """
         return klass
-#         raise NotImplementedError(
-#             "decorator {} does not support class decoration".format(
-#                 self.__class__.__name__
-#             )
-#         )
 
