@@ -2649,18 +2649,43 @@ class ReflectClass(ReflectObject):
         target = self.get_class()
         tree = self.reflect_module().get_ast()
 
-        class _ClassFinder(inspect._ClassFinder):
-            node = None
+        class _ClassFinder(ast.NodeVisitor):
+            """Find the class definition that matches the qualified name
+
+            This used to extend `inspect._ClassFinder` but that class was
+            removed in 3.13. So this does what the 3.12 version did
+            """
+            def __init__(self, qualname):
+                self.stack = []
+                self.qualname = qualname
+                self.node = None
+
+            def visit_FunctionDef(self, node):
+                self.stack.append(node.name)
+                self.stack.append("<locals>")
+                self.generic_visit(node)
+                self.stack.pop()
+                self.stack.pop()
+
+            visit_AsyncFunctionDef = visit_FunctionDef
+
             def visit_ClassDef(self, node):
-                self.node = node
-                super().visit_ClassDef(node)
+                self.stack.append(node.name)
+                if self.qualname == ".".join(self.stack):
+                    self.node = node
+                    raise StopIteration()
+
+                self.generic_visit(node)
+                self.stack.pop()
 
         class_finder = _ClassFinder(target.__qualname__)
         try:
             class_finder.visit(tree)
 
-        except inspect.ClassFoundException:
-            return class_finder.node
+        except StopIteration:
+            pass
+
+        return class_finder.node
 
     def get_property_descriptions(self) -> dict[str, str]:
         """Get property descriptions (docblock string underneath a class

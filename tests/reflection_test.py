@@ -2180,6 +2180,32 @@ class ReflectClassTest(TestCase):
         self.assertEqual(foo_class.__name__, node.name)
         self.assertLess(0, node.lineno)
 
+    def test_get_ast_nested(self):
+        """Classes can be defined in other classes and in functions, and the
+        class with the matching qualified name should be the one returned"""
+        m = self.create_module([
+            "class Foo(object):",
+            "    class Bar(object):",
+            "        nested = 1",
+            "",
+            "def func():",
+            "    class Bar(object):",
+            "        local = 1",
+            "    return Bar",
+            "",
+            "class Bar(object):",
+            "    toplevel = 1",
+        ]).get_module()
+
+        for klass, name in [
+            (m.Foo.Bar, "nested"),
+            (m.func(), "local"),
+            (m.Bar, "toplevel"),
+        ]:
+            node = ReflectClass(klass).get_ast()
+            self.assertEqual("Bar", node.name)
+            self.assertEqual(name, node.body[0].targets[0].id)
+
     def test_getmro_depth(self):
         foo_class = self.create_module_class("""
             class _GGP(object):
