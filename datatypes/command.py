@@ -57,7 +57,12 @@ class CaptureProcess(subprocess.Popen):
             self.pipe_name = "stderr"
 
         elif kwargs["stderr"] and kwargs["stdout"]:
-            kwargs["stderr"] = subprocess.STDOUT
+            if kwargs["stdout"] == subprocess.PIPE:
+                kwargs["stderr"] = subprocess.STDOUT
+
+            elif kwargs["stderr"] == subprocess.PIPE:
+                # stdout is going somewhere else so only stderr is captured
+                self.pipe_name = "stderr"
 
         if not kwargs["stderr"]:
             kwargs["stderr"] = subprocess.DEVNULL
@@ -74,6 +79,10 @@ class CaptureProcess(subprocess.Popen):
 
     def __iter__(self):
         output = getattr(self, self.pipe_name)
+        if output is None:
+            # the output was sent to a file, so there isn't anything to capture
+            return
+
         try:
             # another round of links
             # http://stackoverflow.com/a/17413045/5006 (what I used)
@@ -210,7 +219,7 @@ class SimpleCommand(object):
                         cmd += " " + arg_str
 
                     else:
-                        cmd += " ".join(arg_str)
+                        cmd += " " + " ".join(arg_str)
 
             else:
                 cmd = list(command)
@@ -389,6 +398,7 @@ class Command(SimpleCommand):
         args = args or ()
         kwargs = kwargs or {}
         process = self.process
+        count = 0
 
         while self.is_running():
             getattr(process, method_name)(*args, **kwargs)
@@ -396,7 +406,8 @@ class Command(SimpleCommand):
             if process.returncode is None:
                 count += 1
                 if count >= maxcount:
-                    ret.append(self.murder())
+                    # unlike .murder, this can only affect our own process
+                    process.kill()
 
         return "".join(ret)
 
