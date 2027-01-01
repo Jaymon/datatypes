@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import time
 import re
+import subprocess
 
 from datatypes.compat import *
 from datatypes.command import (
@@ -73,6 +74,37 @@ class CommandTest(TestCase):
         self.assertTrue("foo" in r)
         self.assertFalse("bar" in r)
 
+    def test_redirect_output(self):
+        """https://github.com/Jaymon/datatypes/issues/73"""
+        command = "echo foo; >&2 echo bar"
+
+        path = self.create_file("")
+        with open(path, "w") as fp:
+            r = Command(command, stdout=fp, stderr=fp).run()
+            self.assertEqual("", r)
+            self.assertEqual(0, r.returncode)
+        self.assertEqual("foo\nbar\n", path.read_text())
+
+        # by default, stderr goes to the same place as stdout
+        path = self.create_file("")
+        with open(path, "w") as fp:
+            Command(command, stdout=fp).run()
+        self.assertEqual("foo\nbar\n", path.read_text())
+
+        outpath = self.create_file("")
+        errpath = self.create_file("")
+        with open(outpath, "w") as out, open(errpath, "w") as err:
+            Command(command, stdout=out, stderr=err).run()
+        self.assertEqual("foo\n", outpath.read_text())
+        self.assertEqual("bar\n", errpath.read_text())
+
+        # stderr can still be captured when stdout is redirected
+        path = self.create_file("")
+        with open(path, "w") as fp:
+            r = Command(command, stdout=fp, stderr=subprocess.PIPE).run()
+            self.assertEqual("bar\n", r)
+        self.assertEqual("foo\n", path.read_text())
+
     def test_environ_1(self):
         environ = {}
         contents = "some value"
@@ -107,6 +139,11 @@ class CommandTest(TestCase):
         c.sudo = True
         cmd = c.create_cmd(["echo", "foo"], "")
         self.assertEqual("sudo", cmd[0])
+
+    def test_create_cmd_list_args(self):
+        c = Command("echo")
+        self.assertEqual("echo foo bar", c.create_cmd("echo", ["foo", "bar"]))
+        self.assertEqual("foo bar", c.run(["foo", "bar"]).strip())
 
     def test_async(self):
         start = time.time()
@@ -158,6 +195,22 @@ class CommandTest(TestCase):
         c.join()
         stop = time.time()
         self.assertTrue((stop - start) < 4.0)
+
+    def test_quit_ignored(self):
+        """A process that ignores the signal should be forcefully killed"""
+        script = "trap '' TERM; echo ready; while true; do sleep 0.1; done"
+        for command in [script, ["sh", "-c", script]]:
+            for method_name in ["quit", "terminate"]:
+                with self.subTest(command=command, method_name=method_name):
+                    c = Command(command)
+                    c.start()
+                    try:
+                        self.assertTrue("ready" in c.wait_for("ready"))
+                        getattr(c, method_name)(timeout=0.1)
+                        self.assertFalse(c.is_running())
+
+                    finally:
+                        c.process.kill()
 
     def test_murder(self):
         start = time.time()
